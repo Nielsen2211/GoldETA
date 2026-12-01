@@ -15,7 +15,8 @@ Part of the ETA family with [LevelETA](https://github.com/Nielsen2211/LevelETA).
 - **Small graph** of your gold per hour for the last 4 hours, and gold per hour in green or orange when you are above or below your own average
 - **Compact and simple window**: right click the window to go full, compact (gold per hour and goal) or simple (only gold per hour). Also `/geta compact` and `/geta simple`. Remembered per character
 - **Characters**: gold, gold per hour and goal for every character on your account (`/geta chars`)
-- **AuctionMaster**, auxForever and Auctionator prices for your items
+- **AuctionMaster**, auxForever, Auctionator, TradeSkillMaster and RECrystallize prices for your items
+- **Loot list**: everything you looted this session or this farm run, with count and value, best first (`/geta loot`, or **Loot** under More)
 
 Every amount is shown with the game's own gold, silver and copper icons.
 
@@ -70,7 +71,7 @@ A run counts what you loot, not your bag of money. So an item only counts once, 
 
 ## Your goal
 
-The default goal is **Mount, 100 gold**, compared with level 40. Pick **No goal** if you only want gold per hour, your session and the logs; the goal rows and the section in LevelETA's window are then hidden. In the settings you can pick **Epic mount** (1000 gold, level 60) or set any amount and level. You can also choose to count the items in your bags toward the goal.
+The default goal is **Mount, 100 gold**, compared with level 40. Pick **No goal** if you only want gold per hour, your session and the logs; the goal rows and the section in LevelETA's window are then hidden. In the settings you can pick **Epic mount** (1000 gold, level 60) or set any amount and level. Pick **Own goal** to save up for anything: give it a name (it shows up everywhere the goal is shown) and type the exact amount in gold. You can also choose to count the items in your bags toward the goal.
 
 Your pace counts all income minus what farming costs you (repairs and flights). Training, AH buys and other shopping are choices, so they do not drag your pace down.
 
@@ -92,7 +93,7 @@ If you show both windows, drag GoldETA's window next to LevelETA's and it clicks
 
 ## With AuctionMaster, auxForever or Auctionator
 
-If AuctionMaster is installed, GoldETA uses its market price for item values. Otherwise, if auxForever is installed, GoldETA uses its usual AH price for item values (the same price aux uses to find deals). If not, it uses Auctionator's prices. Without either, vendor prices are used. An item is never valued below its vendor price.
+If AuctionMaster is installed, GoldETA uses its market price for item values. Otherwise, if auxForever is installed, GoldETA uses its usual AH price for item values (the same price aux uses to find deals). If not, it uses Auctionator's prices, then TradeSkillMaster's market value, then RECrystallize's. Without any of them, vendor prices are used. An item is never valued below its vendor price.
 
 ## Minimap button
 
@@ -115,6 +116,7 @@ If AuctionMaster is installed, GoldETA uses its market price for item values. Ot
 | `/geta compact` | Compact or full window |
 | `/geta simple` | Only gold per hour, or back |
 | `/geta log` | Your farm log in chat, best gold per hour first |
+| `/geta loot` | Everything you looted, with count and value |
 | `/geta summary` | A short summary of this session |
 
 ## Languages

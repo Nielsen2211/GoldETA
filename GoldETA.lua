@@ -62,12 +62,13 @@ local LOC = {
     winSec = "Window", showWin = "Show window", lock = "Lock window", showMinimap = "Minimap button", size = "Size",
     detailSec = "Details", showDetails = "Show details", showSess = "This session", showSpots = "Best farm spots", showFarms = "Farm log", fuse = "Show in LevelETA's window", countBags = "Count bag items toward goal",
     goalSec = "Goal", goalAmount = "Goal amount", goalLevel = "Compare with level", presets = "Presets",
-    pMount = "Mount", pEpic = "Epic mount", pNone = "No goal", goldW = "Gold", rhythm = "Play time", useRhythm = "Use my play times", wake = "Play from", bed = "Play until",
+    pMount = "Mount", pEpic = "Epic mount", pNone = "No goal", pCustom = "Own goal", goalNameW = "Name of your goal", goalExact = "Amount in gold", goldW = "Gold", rhythm = "Play time", useRhythm = "Use my play times", wake = "Play from", bed = "Play until",
     rhythmInfo = "Uses LevelETA's play times when it is installed.", goalHours = "Count in hours of farming", hoursLeft = "%s of farming",
     language = "Language: English", reset = "Reset session", close = "Done",
     standalone = "Works on its own. Fits into LevelETA's window when both are installed.",
     leFound = "LevelETA: found, the goal is shown in its window", leMissing = "LevelETA: not installed",
-    aucFound = "Auctionator: found, AH prices are used", auxFound = "auxForever: found, AH prices are used", aucMissing = "No AuctionMaster, auxForever or Auctionator, vendor prices are used",
+    aucFound = "Auctionator: found, AH prices are used", auxFound = "auxForever: found, AH prices are used", aucMissing = "No price addon (AuctionMaster, aux, Auctionator, TSM, RECrystallize), vendor prices are used", srcFound = "%s: found, AH prices are used",
+    lootBtn = "Loot", lootTitle = "Loot", lootSess = "Session", lootRun = "Farm run", lootNone = "Nothing looted yet.", lootTotal = "Total", lootTip = "Everything you looted, with its value",
     tipLeft = "Left click: show or hide", tipRight = "Right click: settings", tipShift = "Shift click: start or stop farming",
     chars = "Characters", allChars = "All characters", gph = "Gold per hour", none = "none",
     gphCap = "GOLD PER HOUR", sessCap = "SESSION %s", last15Cap = "LAST 15 MIN", bagsCap = "IN BAGS", more = "More", less = "Less",
@@ -103,12 +104,13 @@ local LOC = {
     winSec = "Vindue", showWin = "Vis vinduet", lock = "Lås vinduet", showMinimap = "Minimap-knap", size = "Størrelse",
     detailSec = "Detaljer", showDetails = "Vis detaljer", showSess = "Denne session", showSpots = "Bedste farm spots", showFarms = "Farm-log", fuse = "Vis i LevelETA's vindue", countBags = "Tæl items i tasken med",
     goalSec = "Mål", goalAmount = "Beløb", goalLevel = "Sammenlign med level", presets = "Forslag",
-    pMount = "Mount", pEpic = "Epic mount", pNone = "Intet mål", goldW = "Guld", rhythm = "Spilletid", useRhythm = "Brug mine spilletider", wake = "Spiller fra", bed = "Spiller til",
+    pMount = "Mount", pEpic = "Epic mount", pNone = "Intet mål", pCustom = "Eget mål", goalNameW = "Navn på dit mål", goalExact = "Beløb i guld", goldW = "Guld", rhythm = "Spilletid", useRhythm = "Brug mine spilletider", wake = "Spiller fra", bed = "Spiller til",
     rhythmInfo = "Bruger LevelETA's spilletider, når den er installeret.", goalHours = "Regn i timers farming", hoursLeft = "%s farming",
     language = "Sprog: Dansk", reset = "Nulstil session", close = "Færdig",
     standalone = "Virker helt alene. Passer ind i LevelETA's vindue, når begge er installeret.",
     leFound = "LevelETA: fundet, målet vises i dens vindue", leMissing = "LevelETA: ikke installeret",
-    aucFound = "Auctionator: fundet, AH-priser bruges", auxFound = "auxForever: fundet, AH-priser bruges", aucMissing = "Ingen AuctionMaster, auxForever eller Auctionator, vendor-priser bruges",
+    aucFound = "Auctionator: fundet, AH-priser bruges", auxFound = "auxForever: fundet, AH-priser bruges", aucMissing = "Intet pris-addon (AuctionMaster, aux, Auctionator, TSM, RECrystallize), vendor-priser bruges", srcFound = "%s: fundet, AH-priser bruges",
+    lootBtn = "Loot", lootTitle = "Loot", lootSess = "Session", lootRun = "Farm run", lootNone = "Intet lootet endnu.", lootTotal = "I alt", lootTip = "Alt hvad du har lootet, med værdi",
     tipLeft = "Venstreklik: vis eller skjul", tipRight = "Højreklik: indstillinger", tipShift = "Shift-klik: start eller stop farm",
     chars = "Karakterer", allChars = "Alle karakterer", gph = "Guld pr. time", none = "ingen",
     gphCap = "GULD PR. TIME", sessCap = "SESSION %s", last15Cap = "SIDSTE 15 MIN", bagsCap = "I TASKERNE", more = "Mere", less = "Mindre",
@@ -340,7 +342,35 @@ local function amPrice(id)
   end
 end
 local function amOK() return amFaction() ~= nil end
-local function aucLoaded() return amOK() or auctionator() or auxOK() end
+-- TradeSkillMaster 4: its public API gives the market value of an item ("DBMarket", from its AH data)
+local function tsmOK() return type(TSM_API) == "table" and type(TSM_API.GetCustomPriceValue) == "function" end
+local function tsmPrice(id)
+  for _, src in ipairs({"DBMarket", "DBMinBuyout", "DBRecent"}) do
+    local ok, v = pcall(TSM_API.GetCustomPriceValue, src, "i:" .. id)
+    if ok and type(v) == "number" and v > 0 then return v end
+  end
+end
+-- RECrystallize: the price from its own AH scan, by item id (or a link on older versions)
+local function recOK() return type(RECrystallize_PriceCheckItemID) == "function" or type(RECrystallize_PriceCheck) == "function" end
+local function recPrice(id)
+  if type(RECrystallize_PriceCheckItemID) == "function" then
+    local ok, v = pcall(RECrystallize_PriceCheckItemID, id)
+    if ok and type(v) == "number" and v > 0 then return v end
+  end
+  if type(RECrystallize_PriceCheck) == "function" then
+    local _, link = GII(id)
+    if link then
+      local ok, v = pcall(RECrystallize_PriceCheck, link)
+      if ok and type(v) == "number" and v > 0 then return v end
+    end
+  end
+end
+local function aucLoaded() return amOK() or auctionator() or auxOK() or tsmOK() or recOK() end
+-- the name of the price addon in use, for the settings
+local function aucName()
+  if amOK() then return "AuctionMaster" elseif auxOK() then return "auxForever" elseif auctionator() then return "Auctionator"
+  elseif tsmOK() then return "TradeSkillMaster" elseif recOK() then return "RECrystallize" end
+end
 
 local function sellPrice(id)
   local ok, v = pcall(function() return select(11, GII(id)) end)
@@ -362,6 +392,8 @@ local function ahPrice(id)  -- AH-pris fra AuctionMaster, auxForever eller Aucti
     local ok, v = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, ADDON, id)
     if ok and type(v) == "number" and v > 0 then return v end
   end
+  if tsmOK() then local v = tsmPrice(id); if v then return v end end
+  if recOK() then local v = recPrice(id); if v then return v end end
 end
 
 local bagCache = {v = 0, a = 0}
@@ -588,12 +620,14 @@ farmBtn:SetPoint("TOPRIGHT", -12, -10)
 local graphBtn = pill(f, nil, 46, 20)
 graphBtn:SetPoint("RIGHT", farmBtn, "LEFT", -5, 0); label(graphBtn.text, "graph")
 local CH = {}  -- karakter-vinduet (laves laengere nede)
+local LT = {}  -- loot-vinduet (laves laengere nede)
 local charsBtn = pill(f, nil, 42, 20)
 charsBtn:SetPoint("RIGHT", graphBtn, "LEFT", -5, 0); label(charsBtn.text, "charsPill")
 charsBtn.tip = function() return T("charsTitle") end
 -- under "Mere": farm-log og indstillinger
 local logBtn = pill(f, nil, 100, 20); label(logBtn.text, "logBtn")
 local setBtn = pill(f, nil, 100, 20); label(setBtn.text, "settings")
+local lootBtn = pill(f, nil, 100, 20); label(lootBtn.text, "lootBtn")
 local moreBtn = textBtn(f, 11, 90, 16); moreBtn.text:ClearAllPoints(); moreBtn.text:SetPoint("LEFT")
 
 -- farver
@@ -841,7 +875,13 @@ local function wallDur(sec)  -- forskel i rigtig tid: "2 dage" eller "5t 20m"
   return dur(sec)
 end
 
-local function goalLabel() return T(DB.goalName or "pMount") end
+local function goalLabel()
+  if DB.goalName == "pCustom" then
+    local n = DB.customName and DB.customName:gsub("^%s+", ""):gsub("%s+$", "")
+    return (n and n ~= "") and n or T("pCustom")
+  end
+  return T(DB.goalName or "pMount")
+end
 
 -- til LevelETA's XP-bar: guld i timen og hvor meget guld der mangler til maalet, som faerdig tekst
 GoldETA_API = {
@@ -974,7 +1014,7 @@ local updateFuse  -- LevelETA-sektionen (defineres laengere nede)
 local function hideLayout()
   for i = 1, #rowPool do rowPool[i]:Hide() end
   spark:Hide(); chip1:Hide(); chip2:Hide()
-  runPause:Hide(); runStop:Hide(); logBtn:Hide(); setBtn:Hide(); moreBtn:Hide()
+  runPause:Hide(); runStop:Hide(); logBtn:Hide(); setBtn:Hide(); lootBtn:Hide(); moreBtn:Hide()
 end
 
 local function refresh()
@@ -1063,8 +1103,9 @@ local function refresh()
         if run then y = drawRun(y - 4) end
         if DB.showSess or DB.showSpots or DB.showFarms then y = drawDetails(y - 4) end
         y = y - 8
-        local bw = (IW - 8) / 2
+        local bw = (IW - 12) / 3
         logBtn:ClearAllPoints(); logBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 14, y); logBtn:SetSize(bw, 20); logBtn:Show()
+        lootBtn:ClearAllPoints(); lootBtn:SetPoint("LEFT", logBtn, "RIGHT", 6, 0); lootBtn:SetSize(bw, 20); lootBtn:Show()
         setBtn:ClearAllPoints(); setBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, y); setBtn:SetSize(bw, 20); setBtn:Show()
         y = y - 26
       end
@@ -1113,6 +1154,7 @@ local function setGoal(key)
   if key == "pNone" then DB.noGoal = true; return end  -- intet maal: kun guld i timen, session og logs
   DB.noGoal = false
   DB.goalName = key
+  if key == "pCustom" then DB.goal = DB.customGoal or DB.goal; return end  -- dit eget maal: dit eget navn og beloeb
   DB.goal = key == "pEpic" and DB.epicGoal or DB.mountGoal
   DB.goalLevel = key == "pEpic" and 60 or 40
 end
@@ -1221,6 +1263,7 @@ local function printFarmLog()
   if #fl > 0 then print("|cff8c94a3" .. T("logTip") .. "|r") end
 end
 logBtn:SetScript("OnClick", printFarmLog)
+lootBtn:SetScript("OnClick", function() if LT.toggle then LT.toggle() end end)
 
 -- ---------- historik og graf: indtaegt og udgifter pr. dag, fordelt paa kilder ----------
 local G = {}
@@ -1571,7 +1614,7 @@ local S, controls, toggleSettings, toggleWindow
 do
 local SW, COL = 520, 260
 S = CreateFrame("Frame", "GoldETASettings", UIParent)
-S:SetSize(SW, 430); S:SetPoint("CENTER"); S:SetFrameStrata("HIGH"); S:Hide()
+S:SetSize(SW, 480); S:SetPoint("CENTER"); S:SetFrameStrata("HIGH"); S:Hide()
 skin(S, "Wide", 1040, 2048); solo(S)
 movable(S, function() return true end)
 S:SetScript("OnDragStop", S.StopMovingOrSizing)
@@ -1642,6 +1685,30 @@ local function slider(y, lkey, minV, maxV, step, get, set, fmt)
   controls[#controls + 1] = s
 end
 
+-- et tekstfelt: Enter eller klik vaek gemmer, Esc fortryder
+local function input(y, lkey, get, set, numeric)
+  local t = fs(host, F_SEMI, 12); t:SetPoint("TOPLEFT", colX + 18, y); t:SetTextColor(0.85, 0.87, 0.92)
+  label(t, lkey)
+  local e = CreateFrame("EditBox", nil, host)
+  e:SetSize(COL - 36, 24); e:SetPoint("TOPLEFT", colX + 18, y - 18); e:SetAutoFocus(false)
+  e:SetFont(F_SEMI, 12, ""); e:SetTextColor(0.91, 0.92, 0.94); e:SetTextInsets(10, 10, 0, 0)
+  e:SetMaxLetters(numeric and 7 or 28)
+  if numeric and e.SetNumeric then e:SetNumeric(true) end
+  round(e, "BACKGROUND", 1, 1, 1, 0.06)
+  local function commit(self)
+    if self.done then return end
+    self.done = true
+    set(self:GetText()); self:ClearFocus(); refresh()
+    for _, c in ipairs(controls) do c.load() end
+  end
+  e:SetScript("OnEditFocusGained", function(self) self.done = false end)
+  e:SetScript("OnEnterPressed", commit)
+  e:SetScript("OnEditFocusLost", commit)
+  e:SetScript("OnEscapePressed", function(self) self.done = true; self:SetText(get()); self:ClearFocus() end)
+  e.load = function() if not e:HasFocus() then e:SetText(get()) end end
+  controls[#controls + 1] = e
+end
+
 local TABS = {"tabWindow", "tabGoal", "tabTime"}
 local pages, tabBtns = {}, {}
 local function paintTabs()
@@ -1693,10 +1760,31 @@ section(-92, "goalSec")
 slider(-116, "goalAmount", 5, 2000, 5, function() return math.floor(DB.goal / 10000) end,
   function(v)
     DB.goal = v * 10000
-    if DB.goalName == "pEpic" then DB.epicGoal = DB.goal else DB.mountGoal = DB.goal end
+    if DB.goalName == "pEpic" then DB.epicGoal = DB.goal
+    elseif DB.goalName == "pCustom" then DB.customGoal = DB.goal
+    else DB.mountGoal = DB.goal end
   end, function(v) return v .. GI end)
 slider(-162, "goalLevel", 10, 60, 1, function() return DB.goalLevel end, function(v) DB.goalLevel = v end,
   function(v) return tostring(v) end)
+-- dit eget maal: skriv et navn eller et beloeb, saa skifter maalet til dit eget
+local function useCustom()
+  if DB.goalName ~= "pCustom" or DB.noGoal then
+    DB.customGoal = DB.customGoal or DB.goal
+    DB.goalAuto = false
+    setGoal("pCustom")
+  end
+end
+input(-212, "goalNameW", function() return DB.customName or "" end, function(v)
+  v = (v or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if v == (DB.customName or "") then return end
+  DB.customName = v; useCustom()
+end)
+input(-264, "goalExact", function() return tostring(math.floor((DB.goalName == "pCustom" and DB.goal or DB.customGoal or DB.goal) / 10000)) end, function(v)
+  local g = tonumber(v)
+  if not g or g < 1 then return end
+  if DB.goalName == "pCustom" and not DB.noGoal and DB.goal == g * 10000 then return end
+  DB.customGoal = g * 10000; useCustom(); DB.goal = DB.customGoal
+end, true)
 colX = COL
 section(-92, "presets")
 local function preset(y, key)
@@ -1711,8 +1799,9 @@ local function preset(y, key)
 end
 preset(-114, "pMount")
 preset(-146, "pEpic")
-preset(-178, "pNone")
-toggle(-216, "autoGoal", function() return DB.goalAuto end, function(v) DB.goalAuto = v; if v then DB.noGoal = false; autoGoal() end end)
+preset(-178, "pCustom")
+preset(-210, "pNone")
+toggle(-248, "autoGoal", function() return DB.goalAuto end, function(v) DB.goalAuto = v; if v then DB.noGoal = false; autoGoal() end end)
 
 -- fane 3: spilletid
 host = pages[3]
@@ -1729,12 +1818,12 @@ label(rInfo, "rhythmInfo")
 host = S
 
 -- info: LevelETA og Auctionator
-local infoText = fs(S, F_SEMI, 11); infoText:SetPoint("TOPLEFT", 18, -300); infoText:SetTextColor(0.55, 0.58, 0.64)
+local infoText = fs(S, F_SEMI, 11); infoText:SetPoint("TOPLEFT", 18, -350); infoText:SetTextColor(0.55, 0.58, 0.64)
 label(infoText, "standalone")
-local leDot = S:CreateTexture(nil, "ARTWORK"); leDot:SetSize(7, 7); leDot:SetPoint("TOPLEFT", 19, -320); leDot:SetTexture(TEX .. "Dot")
-local leText = fs(S, F_SEMI, 11); leText:SetPoint("TOPLEFT", 32, -318)
-local aucDot = S:CreateTexture(nil, "ARTWORK"); aucDot:SetSize(7, 7); aucDot:SetPoint("TOPLEFT", 19, -338); aucDot:SetTexture(TEX .. "Dot")
-local aucText = fs(S, F_SEMI, 11); aucText:SetPoint("TOPLEFT", 32, -336)
+local leDot = S:CreateTexture(nil, "ARTWORK"); leDot:SetSize(7, 7); leDot:SetPoint("TOPLEFT", 19, -370); leDot:SetTexture(TEX .. "Dot")
+local leText = fs(S, F_SEMI, 11); leText:SetPoint("TOPLEFT", 32, -368)
+local aucDot = S:CreateTexture(nil, "ARTWORK"); aucDot:SetSize(7, 7); aucDot:SetPoint("TOPLEFT", 19, -388); aucDot:SetTexture(TEX .. "Dot")
+local aucText = fs(S, F_SEMI, 11); aucText:SetPoint("TOPLEFT", 32, -386)
 
 local langBtn = pill(S, nil, 140); langBtn:SetPoint("BOTTOMLEFT", 18, 16); label(langBtn.text, "language")
 langBtn:SetScript("OnClick", function()
@@ -1759,7 +1848,8 @@ S:SetScript("OnShow", function()
   if type(LevelETASettings) == "table" and LevelETASettings.IsShown and LevelETASettings:IsShown() then LevelETASettings:Hide() end
   updateLabels()
   status(leDot, leText, LE() ~= nil, "leFound", "leMissing")
-  status(aucDot, aucText, aucLoaded() and true or false, amOK() and "amFound" or (auxOK() and "auxFound" or "aucFound"), "aucMissing")
+  status(aucDot, aucText, aucLoaded() and true or false, "aucFound", "aucMissing")
+  if aucLoaded() then aucText:SetText(string.format(T("srcFound"), aucName() or "?")) end
   for _, c in ipairs(controls) do c.load() end
   showTab(DB.tab or 1)
 end)
@@ -1833,6 +1923,102 @@ do
   end
   c:SetScript("OnShow", CH.draw); c:HookScript("OnShow", function(self) self:Raise() end)
   CH.toggle = function() c:SetShown(not c:IsShown()) end
+end
+
+-- ---------- loot: alt hvad du har lootet i sessionen eller farm runnen, med antal og vaerdi ----------
+do
+  local ROWS, RH = 16, 22
+  local c = CreateFrame("Frame", "GoldETALoot", UIParent)
+  c:SetSize(320, 120); c:SetPoint("CENTER", 40, 40); c:SetFrameStrata("HIGH"); c:Hide()
+  skin(c, "Panel", 520, 1024); solo(c)
+  movable(c, function() return true end)
+  c:SetScript("OnDragStop", c.StopMovingOrSizing)
+  tinsert(UISpecialFrames, "GoldETALoot")
+  label(header(c), "lootTitle")
+  local cx = CreateFrame("Button", nil, c)
+  cx:SetSize(20, 20); cx:SetPoint("TOPRIGHT", -10, -10)
+  local cxT = fs(cx, F_BOLD, 16); cxT:SetPoint("CENTER"); cxT:SetText("×"); cxT:SetTextColor(0.55, 0.58, 0.64)
+  cx:SetScript("OnEnter", function() cxT:SetTextColor(1, 1, 1) end)
+  cx:SetScript("OnLeave", function() cxT:SetTextColor(0.55, 0.58, 0.64) end)
+  cx:SetScript("OnClick", function() c:Hide() end)
+  -- which list: the session or the farm run (only while one runs)
+  local which = "sess"
+  local tabS = pill(c, nil, 70, 20); tabS:SetPoint("TOPRIGHT", -36, -10); label(tabS.text, "lootSess")
+  local tabR = pill(c, nil, 70, 20); tabR:SetPoint("RIGHT", tabS, "LEFT", -5, 0); label(tabR.text, "lootRun")
+  local total = fs(c, F_BOLD, 12); total:SetJustifyH("RIGHT")
+  local totalL = fs(c, F_SEMI, 11); totalL:SetTextColor(0.55, 0.58, 0.64)
+  local offset = 0
+  local rows = {}
+  for i = 1, ROWS do
+    local r = CreateFrame("Button", nil, c)
+    r:SetHeight(RH); r:SetPoint("TOPLEFT", 14, -44 - (i - 1) * RH); r:SetPoint("TOPRIGHT", -14, -44 - (i - 1) * RH)
+    r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(16, 16); r.icon:SetPoint("LEFT", 0, 0); r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    r.v = fs(r, F_BOLD, 12); r.v:SetPoint("RIGHT", 0, 0); r.v:SetJustifyH("RIGHT")
+    r.n = fs(r, F_SEMI, 11); r.n:SetPoint("RIGHT", r.v, "LEFT", -10, 0); r.n:SetTextColor(0.55, 0.58, 0.64)
+    r.name = fs(r, F_SEMI, 12); r.name:SetPoint("LEFT", r.icon, "RIGHT", 7, 0); r.name:SetPoint("RIGHT", r.n, "LEFT", -8, 0); r.name:SetJustifyH("LEFT")
+    r.line = r:CreateTexture(nil, "ARTWORK"); r.line:SetHeight(1); r.line:SetColorTexture(1, 1, 1, 0.05)
+    r.line:SetPoint("BOTTOMLEFT"); r.line:SetPoint("BOTTOMRIGHT")
+    r:SetScript("OnEnter", function(self)
+      if not self.id then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      pcall(GameTooltip.SetItemByID, GameTooltip, self.id)
+      GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    rows[i] = r
+  end
+  local empty = fs(c, F_SEMI, 12); empty:SetPoint("TOPLEFT", 14, -50); empty:SetTextColor(0.55, 0.58, 0.64)
+  LT.draw = function()
+    if not DB then return end
+    if which == "run" and not DB.run then which = "sess" end
+    tabR:SetShown(DB.run ~= nil)
+    tabS.text:SetTextColor(which == "sess" and 1 or 0.55, which == "sess" and 0.82 or 0.58, which == "sess" and 0.4 or 0.64)
+    tabR.text:SetTextColor(which == "run" and 1 or 0.55, which == "run" and 0.82 or 0.58, which == "run" and 0.4 or 0.64)
+    local src = which == "run" and DB.run and DB.run.items or sess().items or {}
+    local useA = aucLoaded()
+    local list, sum = {}, 0
+    for id, it in pairs(src) do
+      local v = useA and it.a or it.v
+      list[#list + 1] = {id = id, n = it.n, v = v}
+      sum = sum + v
+    end
+    table.sort(list, function(a, b) if a.v ~= b.v then return a.v > b.v end return a.id < b.id end)
+    offset = math.max(0, math.min(offset, #list - ROWS))
+    local n = math.min(ROWS, #list)
+    for i = 1, ROWS do
+      local r, x = rows[i], list[i + offset]
+      if x then
+        local name, _, q, _, _, _, _, _, _, icon = GII(x.id)
+        r.id = x.id
+        r.icon:SetTexture(icon or 134400)
+        r.name:SetText(name or ("item " .. x.id))
+        local qc = ITEM_QUALITY_COLORS and q and ITEM_QUALITY_COLORS[q]
+        if qc then r.name:SetTextColor(qc.r, qc.g, qc.b) else r.name:SetTextColor(0.85, 0.87, 0.92) end
+        r.n:SetText("×" .. x.n)
+        r.v:SetText(money(x.v)); r.v:SetTextColor(1, 1, 1)
+        r:Show()
+      else r.id = nil; r:Hide() end
+    end
+    empty:SetShown(#list == 0); empty:SetText(T("lootNone"))
+    local bottom = -44 - math.max(n, #list == 0 and 1 or 0) * RH - 8
+    totalL:ClearAllPoints(); totalL:SetPoint("TOPLEFT", 14, bottom); totalL:SetText(T("lootTotal") .. (#list > ROWS and ("  |cff5c6270" .. #list .. " items|r") or ""))
+    total:ClearAllPoints(); total:SetPoint("TOPRIGHT", -14, bottom); total:SetText(money(sum)); total:SetTextColor(1, 0.82, 0.29)
+    c:SetHeight(-bottom + 28)
+  end
+  c:EnableMouseWheel(true)
+  c:SetScript("OnMouseWheel", function(_, d) offset = offset - d * 3; LT.draw() end)
+  tabS:SetScript("OnClick", function() which = "sess"; offset = 0; LT.draw() end)
+  tabR:SetScript("OnClick", function() which = "run"; offset = 0; LT.draw() end)
+  c:SetScript("OnShow", function() if DB and DB.run then which = "run" end; LT.draw() end)
+  c:HookScript("OnShow", function(self) self:Raise() end)
+  LT.toggle = function() c:SetShown(not c:IsShown()) end
+  -- a new item: the open list follows, a moment later (several items can come at once)
+  local soon
+  LT.refresh = function()
+    if not c:IsShown() or soon then return end
+    soon = true
+    C_Timer.After(0.3, function() soon = nil; if c:IsShown() then LT.draw() end end)
+  end
 end
 
 -- ---------- minimap-knap ----------
@@ -2026,6 +2212,13 @@ local function onLootMsg(msg)
   local v = sellPrice(id) * n
   local a = math.max(v, (ahPrice(id) or 0) * n)
   local z = zone(); z.v = z.v + v; z.a = z.a + a
+  -- every item of the session, for the loot list
+  local se = sess()
+  se.items = type(se.items) == "table" and se.items or {}
+  local si = se.items[id] or {n = 0, v = 0, a = 0}
+  si.n, si.v, si.a = si.n + n, si.v + v, si.a + a
+  se.items[id] = si
+  if LT.refresh then LT.refresh() end
   local r = DB.run
   if r and not r.paused then
     r.vend, r.ah = r.vend + v, r.ah + a
@@ -2253,6 +2446,7 @@ SlashCmdList.GOLDETA = function(msg)
   elseif msg == "simple" or msg == "simpel" then DB.view = (DB.view == "micro") and "simple" or "micro"; refresh()
   elseif msg == "more" or msg == "mere" then DB.view = (DB.view == "more") and "simple" or "more"; refresh()
   elseif msg == "log" then printFarmLog()
+  elseif msg == "loot" then LT.toggle()
   elseif msg == "summary" or msg == "opsummering" then
     local t, net = sessTime(), sessNet()
     toast.show(string.format(T("sessDone"), (net >= 0 and "+" or "") .. money(net)),
