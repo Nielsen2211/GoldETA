@@ -69,6 +69,17 @@ Every run you save with the same name is added to that farm, so the log shows ea
 
 A run counts what you loot, not your bag of money. So an item only counts once, even if you sell it to a vendor in the middle of the run.
 
+## Dungeon runs (great for Maraudon farming)
+
+Walk into a dungeon and GoldETA starts a farm run by itself. Walk out and it pauses. Reset the instance (or stay out for 10 minutes) and the run is saved under the dungeon's name, with a short summary in chat. Walk back in without a reset and the same run goes on.
+
+* **Instances this hour:** the run shows how many of your 5 instances per hour you have used, and when the next one is free. A sound plays when one frees up. With InstanceETA installed, its count is used.
+* **Bosses:** every boss kill is timed from the start of the run and compared with your fastest kill.
+* **Records:** most gold in one run, best gold per hour, fastest full clear and your top 10 runs, per dungeon. See them in Settings, Dungeons, or with `/geta records`.
+* **Milestones:** a toast every 50 gold you loot in a run (change it or turn it off in Settings).
+* **Scepter of Celebras:** a button to use the scepter shows up at Maraudon when you have it in your bags. Shift drag it to move it.
+* **Share:** post your run, session or all time gold to party, guild or say.
+
 ## Your goal
 
 The default goal is **Mount, 100 gold**, compared with level 40. Pick **No goal** if you only want gold per hour, your session and the logs; the goal rows and the section in LevelETA's window are then hidden. In the settings you can pick **Epic mount** (1000 gold, level 60) or set any amount and level. Pick **Own goal** to save up for anything: give it a name (it shows up everywhere the goal is shown) and type the exact amount in gold. You can also choose to count the items in your bags toward the goal.
@@ -118,6 +129,8 @@ If AuctionMaster is installed, GoldETA uses its market price for item values. Ot
 | `/geta log` | Your farm log in chat, best gold per hour first |
 | `/geta loot` | Everything you looted, with count and value |
 | `/geta summary` | A short summary of this session |
+| `/geta records` | Your dungeon records in chat |
+| `/geta share` | Post your run (or session) to party, or say. Add `guild`, `say` or `party`, and `all` for all time |
 
 ## Languages
 
