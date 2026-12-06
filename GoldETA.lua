@@ -79,6 +79,18 @@ local LOC = {
     amFound = "AuctionMaster: found, AH prices are used", tipCompact = "Right click the window: full, compact, only gold per hour",
     expand = "Click: show or hide details",
     autoGoal = "Next goal automatically", mountDone = "You have your mount!", nextEpic = "New goal: Epic mount",
+    tabDungeon = "Dungeons", dungeonSec = "Dungeon runs", autoInst = "Farm run in every dungeon", chatSum = "Run summary in chat",
+    slotAlert = "Sound when an instance is free", scepterBtn = "Scepter of Celebras button", milestone = "Toast every", offW = "Off",
+    recordsSec = "Records", shareSec = "Share", shareParty = "Party", shareGuild = "Guild", noRecords = "Finish a dungeon run to see your records here.",
+    instHour = "Instances this hour", freeIn = "free in %s", resetHint = "Reset to save the run", savesIn = "saves in %s",
+    bosses = "Bosses", runStarted = "%s: farm run started, instance %s this hour.", newPB = "new best", bestW = "best %s",
+    sumLine = "%s run: %s in %s  (%s%s)", sumBoss = "Bosses: %d", topPlace = "Number %d on your top 10 for %s.",
+    recBest = "New record: most gold in one run", recRate = "New record: best gold per hour", recFast = "New record: fastest full clear",
+    instDone = "%s run saved: %s", slotFree = "An instance is free", slotFreeSub = "%d of %d used this hour",
+    msHead = "%s this run", msSub = "after %s",
+    recRuns = "Runs: %d", recMost = "Most gold", recRateW = "Best gold per hour", recFastW = "Fastest full clear", recTop = "Top runs", recBoss = "Fastest kills",
+    shareRun = "GoldETA: %s run, %s in %s (%s per hour)", shareSess = "GoldETA: this session %s in %s (%s per hour)", shareAll = "GoldETA: %s earned in %s played (%s per hour)",
+    scepterTip = "Shift drag to move", scepterName = "Scepter of Celebras",
   },
   da = {
     daysFull = {"Søndag","Mandag","Tirsdag","Onsdag","Torsdag","Fredag","Lørdag"},
@@ -121,6 +133,18 @@ local LOC = {
     amFound = "AuctionMaster: fundet, AH-priser bruges", tipCompact = "Højreklik på vinduet: fuld, kompakt, kun guld pr. time",
     expand = "Klik: vis eller skjul detaljer",
     autoGoal = "Næste mål automatisk", mountDone = "Du har dit mount!", nextEpic = "Nyt mål: Epic mount",
+    tabDungeon = "Dungeons", dungeonSec = "Dungeon runs", autoInst = "Farm run i alle dungeons", chatSum = "Opsummering i chatten",
+    slotAlert = "Lyd når en instance er fri", scepterBtn = "Knap til Scepter of Celebras", milestone = "Besked for hver", offW = "Fra",
+    recordsSec = "Rekorder", shareSec = "Del", shareParty = "Party", shareGuild = "Guild", noRecords = "Gennemfør en dungeon run for at se dine rekorder her.",
+    instHour = "Instances denne time", freeIn = "fri om %s", resetHint = "Nulstil for at gemme run", savesIn = "gemmes om %s",
+    bosses = "Bosser", runStarted = "%s: farm run startet, instance %s denne time.", newPB = "ny rekord", bestW = "bedst %s",
+    sumLine = "%s run: %s på %s  (%s%s)", sumBoss = "Bosser: %d", topPlace = "Nummer %d på din top 10 for %s.",
+    recBest = "Ny rekord: mest guld i en run", recRate = "Ny rekord: bedste guld pr. time", recFast = "Ny rekord: hurtigste full clear",
+    instDone = "%s run gemt: %s", slotFree = "En instance er fri", slotFreeSub = "%d af %d brugt denne time",
+    msHead = "%s i denne run", msSub = "efter %s",
+    recRuns = "Runs: %d", recMost = "Mest guld", recRateW = "Bedste guld pr. time", recFastW = "Hurtigste full clear", recTop = "Bedste runs", recBoss = "Hurtigste kills",
+    shareRun = "GoldETA: %s run, %s på %s (%s i timen)", shareSess = "GoldETA: denne session %s på %s (%s i timen)", shareAll = "GoldETA: %s tjent på %s spilletid (%s i timen)",
+    scepterTip = "Shift træk for at flytte", scepterName = "Scepter of Celebras",
   },
 }
 local function T(k) return (LOC[(DB and DB.lang) or "en"] or LOC.en)[k] end
@@ -135,6 +159,7 @@ local defaults = {
   schedule = true, sleepStart = 23 * 60, sleepEnd = 7 * 60, goalHours = true,
   scale = 1, lang = "en", locked = false, hidden = false, mmAngle = 225, showMinimap = true,
   showDetails = false, showSpark = true, view = nil, showSess = false, showSpots = false, showFarms = true, fuse = true, tab = 1, scaleFollow = true,
+  autoInst = true, chatSum = true, slotAlert = true, scepterBtn = true, milestone = 50, records = {},
 }
 
 local INC = {"loot", "vendor", "quest", "mail", "trade", "otherIn"}
@@ -621,6 +646,7 @@ local graphBtn = pill(f, nil, 46, 20)
 graphBtn:SetPoint("RIGHT", farmBtn, "LEFT", -5, 0); label(graphBtn.text, "graph")
 local CH = {}  -- karakter-vinduet (laves laengere nede)
 local LT = {}  -- loot-vinduet (laves laengere nede)
+local DG = {}  -- dungeon runs, instances i timen og rekorder (laves laengere nede)
 local charsBtn = pill(f, nil, 42, 20)
 charsBtn:SetPoint("RIGHT", graphBtn, "LEFT", -5, 0); label(charsBtn.text, "charsPill")
 charsBtn.tip = function() return T("charsTitle") end
@@ -923,6 +949,7 @@ local function drawRun(y)
   y = row(y, {kind = "small", title = T("itemsV"), value = money(r.vend), vc = WHITE})
   if aucLoaded() then y = row(y, {kind = "small", title = T("itemsA"), value = money(r.ah), vc = BLUE}) end
   y = row(y, {kind = "small", title = T("kills"), value = tostring(r.kills), vc = WHITE})
+  if r.inst then y = row(y, {kind = "small", title = T("bosses"), value = tostring(#(r.bosses or {})), vc = WHITE}) end
   -- bedste loot
   local list = {}
   for id, it in pairs(r.items) do list[#list + 1] = {id = id, n = it.n, v = aucLoaded() and it.a or it.v} end
@@ -1059,6 +1086,7 @@ local function refresh()
         y = row(y, {kind = "main", title = string.format(T(run.paused and "paused" or "farming"), stopwatch(runTime(run))),
           tc = run.paused and GREY or {1, 0.45, 0.4}, value = rr and (money(rr * 3600) .. T("perHr")) or T("measuring"), vc = BLUE})
         y = row(y, {kind = "main", title = run.zone, value = money(runValue(run)), vc = GOLD})
+        if run.inst and DG.rows then y = DG.rows(y, run) end
         y = y - 4
         runPause:ClearAllPoints(); runPause:SetPoint("TOPLEFT", f, "TOPLEFT", 14, y); runPause:SetSize((IW - 8) / 2, 22); runPause:Show()
         runPause.text:SetText(T(run.paused and "resume" or "pause"))
@@ -1190,6 +1218,15 @@ local saveBtn = pill(saveFrame, nil, 130, 24); saveBtn:SetPoint("BOTTOMRIGHT", -
 local discardBtn = pill(saveFrame, nil, 130, 24); discardBtn:SetPoint("BOTTOMLEFT", 14, 14); label(discardBtn.text, "discard")
 local pendingRun
 
+-- gem en run i farm-loggen (bruges af gem-vinduet og af dungeon runs, der gemmes af sig selv)
+DG.save = function(r, name)
+  local v = runValue(r)
+  table.insert(DB.runs, {name = name, zone = r.zone, t = r.t, v = v, coin = r.coin, vend = r.vend, ah = r.ah, kills = r.kills, at = time()})
+  while #DB.runs > 40 do table.remove(DB.runs, 1) end
+  addFarm(name, r.zone, r.t, v, time())
+  return v
+end
+
 local function finishSave(keep)
   local r = pendingRun
   pendingRun = nil
@@ -1197,10 +1234,7 @@ local function finishSave(keep)
   if not (keep and r) then return end
   local name = edit:GetText()
   if not name or name:gsub("%s", "") == "" then name = runName(r) end
-  local v = runValue(r)
-  table.insert(DB.runs, {name = name, zone = r.zone, t = r.t, v = v, coin = r.coin, vend = r.vend, ah = r.ah, kills = r.kills, at = time()})
-  while #DB.runs > 40 do table.remove(DB.runs, 1) end
-  addFarm(name, r.zone, r.t, v, time())
+  local v = DG.save(r, name)
   local rr = r.t > 0 and v / r.t or 0
   toast.show(string.format(T("runSaved"), money(v)), string.format(T("runSub"), dur(r.t), money(rr * 3600), T("perHr")))
   refresh()
@@ -1218,6 +1252,7 @@ end
 local function stopRun()
   local r = DB.run
   if not r then return end
+  if r.inst and DG.finish then DG.finish(r); return end  -- dungeon run: gemmes under instancens navn uden at spoerge
   DB.run = nil
   if r.t < 30 then refresh(); return end  -- under et halvt minut: ikke vaerd at gemme
   pendingRun = r
@@ -1252,7 +1287,7 @@ farmBtn:SetScript("OnClick", toggleRun)
 charsBtn:SetScript("OnClick", function() CH.toggle() end)
 moreBtn:SetScript("OnClick", function() DB.view = (DB.view == "more") and "simple" or "more"; refresh() end)
 runStop:SetScript("OnClick", stopRun)
-runPause:SetScript("OnClick", function() if DB.run then DB.run.paused = not DB.run.paused; refresh() end end)
+runPause:SetScript("OnClick", function() if DB.run then DB.run.paused = not DB.run.paused; DB.run.left = nil; refresh() end end)
 local function printFarmLog()
   local fl = farmList()
   print("|cffffd24a" .. T("logHead") .. "|r")
@@ -1264,6 +1299,399 @@ local function printFarmLog()
 end
 logBtn:SetScript("OnClick", printFarmLog)
 lootBtn:SetScript("OnClick", function() if LT.toggle then LT.toggle() end end)
+
+-- ---------- dungeon runs: en run pr. instance, instances i timen, bosser og rekorder ----------
+-- Gaar du ind i en dungeon, starter en farm run af sig selv. Gaar du ud, holder den pause. Nulstiller du
+-- instancen (eller er du ude i 10 min), gemmes den under instancens navn, med en opsummering i chatten.
+-- Kommer du ind i samme instance igen uden at nulstille, fortsaetter den samme run.
+do
+  local RESUME = 600
+  local MARA, SCEPTER = 349, 17191
+  -- Maraudons bosser efter npc id (virker paa alle sprog). Princess Theradras er sidste boss.
+  local BOSS = {[13282] = true, [12258] = true, [12236] = true, [12237] = true, [12225] = true,
+    [12203] = true, [13601] = true, [13596] = true, [12201] = true}
+  local END_BOSS = {[MARA] = 12201}
+
+  local function hidden(v)
+    if type(issecretvalue) ~= "function" then return false end
+    local ok, s = pcall(issecretvalue, v)
+    return not ok or s == true
+  end
+  local function say(msg) print("|cffffd24aGoldETA|r  " .. msg) end
+  local function plain(c)  -- beloeb uden ikoner, til chat med andre
+    c = math.floor((c or 0) + 0.5)
+    local g, s, k = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+    if g > 0 then return g .. "g " .. s .. "s" end
+    return s .. "s " .. k .. "c"
+  end
+
+  -- er vi i en dungeon? navn og instance id
+  local function instNow()
+    if type(IsInInstance) ~= "function" then return nil end
+    local ok, inInst, itype = pcall(IsInInstance)
+    if not ok or hidden(inInst) or hidden(itype) or not inInst or (itype ~= "party" and itype ~= "raid") then return nil end
+    local name, _, _, _, _, _, _, id = GetInstanceInfo()
+    if hidden(name) then name = nil end
+    if hidden(id) then id = nil end
+    return name or (GetRealZoneText and GetRealZoneText()) or "?", id
+  end
+
+  -- instances den sidste time: InstanceETA's tal, hvis den er installeret, ellers GoldETA's egne
+  local function lock()
+    if type(InstanceETA_Lockout) == "function" then
+      local ok, h, hl, nextAt = pcall(InstanceETA_Lockout)
+      if ok and type(h) == "number" then return h, hl or 5, nextAt end
+    end
+    local now, keep = time(), {}
+    for _, t in ipairs(ADB.enters or {}) do if now - t < 3600 then keep[#keep + 1] = t end end
+    table.sort(keep)
+    ADB.enters = keep
+    local hl = 5
+    return #keep, hl, (#keep >= hl) and (keep[#keep - hl + 1] + 3600) or nil
+  end
+  DG.lock = lock
+
+  local function rec(inst)
+    DB.records = type(DB.records) == "table" and DB.records or {}
+    local x = DB.records[inst]
+    if type(x) ~= "table" then x = {n = 0}; DB.records[inst] = x end
+    x.top = x.top or {}; x.boss = x.boss or {}
+    return x
+  end
+
+  -- raekker under runnen i vinduet: instances i timen, og nedtaelling naar du er ude
+  DG.rows = function(y, r)
+    local h, hl, nextAt = lock()
+    local v = h .. "/" .. hl
+    if nextAt and nextAt > time() then v = v .. "  |cff8c94a3" .. string.format(T("freeIn"), stopwatch(nextAt - time())) .. "|r" end
+    y = row(y, {kind = "small", title = T("instHour"), value = v, vc = h >= hl and ORANGE or (h == hl - 1 and GOLD or GREEN)})
+    if r.left then
+      y = row(y, {kind = "small", title = T("resetHint"),
+        value = string.format(T("savesIn"), stopwatch(math.max(0, RESUME - (time() - r.left)))), vc = GREY})
+    end
+    return y
+  end
+
+  local function hasBoss(r, id)
+    for _, b in ipairs(r.bosses or {}) do if b.id == id then return true end end
+  end
+
+  -- en boss er doed: tiden fra runnens start, og din hurtigste tid paa den boss
+  local function bossKill(name, id)
+    local r = DB.run
+    if not (r and r.inst and not r.left) or type(name) ~= "string" or name == "" then return end
+    r.bosses = r.bosses or {}
+    for _, b in ipairs(r.bosses) do
+      if b.n == name or (id and b.id == id) then
+        if id and not b.id then b.id = id end
+        return
+      end
+    end
+    local t = r.t or 0
+    r.bosses[#r.bosses + 1] = {n = name, id = id, t = t}
+    local x = rec(r.inst)
+    local pb = x.boss[name]
+    if DB.chatSum then
+      local line = name .. "  " .. stopwatch(t)
+      if pb and t < pb then line = line .. "  |cff80e08c" .. T("newPB") .. "|r"
+      elseif pb then line = line .. "  |cff8c94a3" .. string.format(T("bestW"), stopwatch(pb)) .. "|r" end
+      say(line)
+    end
+    if not pb or t < pb then x.boss[name] = t end
+    refresh()
+  end
+
+  local function npcOf(guid)
+    if type(guid) ~= "string" or hidden(guid) then return nil end
+    return tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)"))
+  end
+  -- doede bosser du har i target eller under musen
+  local function scanUnits()
+    for _, u in ipairs({"target", "mouseover"}) do
+      if UnitExists(u) then
+        local id = npcOf(UnitGUID(u))
+        if id and BOSS[id] then
+          local ok, dead = pcall(UnitIsDead, u)
+          if ok and not hidden(dead) and dead then
+            local name = UnitName(u)
+            if not hidden(name) then bossKill(name, id) end
+          end
+        end
+      end
+    end
+  end
+  -- naar du looter en boss
+  local function scanLoot()
+    if type(GetLootSourceInfo) ~= "function" or type(GetNumLootItems) ~= "function" then return end
+    for i = 1, GetNumLootItems() do
+      local ok, guid = pcall(GetLootSourceInfo, i)
+      local id = ok and npcOf(guid)
+      if id and BOSS[id] then
+        local name = UnitExists("target") and npcOf(UnitGUID("target")) == id and UnitName("target") or nil
+        if name and not hidden(name) then bossKill(name, id) end
+        return
+      end
+    end
+  end
+
+  -- gem en dungeon run, opdater rekorder og skriv en opsummering
+  DG.finish = function(r)
+    if DB.run == r then DB.run = nil end
+    local v = runValue(r)
+    if (r.t or 0) < 30 or (v <= 0 and #(r.bosses or {}) == 0) then refresh(); return end  -- kun lige inde og ud igen
+    v = DG.save(r, r.inst)
+    local x = rec(r.inst)
+    x.n = (x.n or 0) + 1
+    local perHr = r.t > 0 and v / r.t * 3600 or 0
+    local news = {}
+    if not x.best or v > x.best then
+      if x.best then news[#news + 1] = T("recBest") end
+      x.best, x.bestAt = v, time()
+    end
+    if r.t >= 120 and (not x.rate or perHr > x.rate) then
+      if x.rate then news[#news + 1] = T("recRate") end
+      x.rate = perHr
+    end
+    local endBoss = END_BOSS[r.map]
+    if endBoss and hasBoss(r, endBoss) and (not x.fast or r.t < x.fast) then
+      if x.fast then news[#news + 1] = T("recFast") end
+      x.fast = r.t
+    end
+    local me = {v = v, t = r.t, at = time(), b = #(r.bosses or {})}
+    table.insert(x.top, me)
+    table.sort(x.top, function(a, b) return a.v > b.v end)
+    while #x.top > 10 do table.remove(x.top) end
+    local place
+    for i, e in ipairs(x.top) do if e == me then place = i end end
+    DB.lastInst = r.inst
+    if DB.chatSum then
+      local nb = #(r.bosses or {})
+      say(string.format(T("sumLine"), r.inst, money(v), stopwatch(r.t), money(perHr), T("perHr"))
+        .. (nb > 0 and ("  ·  " .. string.format(T("sumBoss"), nb)) or ""))
+      for _, n in ipairs(news) do say("|cff80e08c" .. n .. "|r") end
+      if place and x.n > 1 then say("|cff8c94a3" .. string.format(T("topPlace"), place, r.inst) .. "|r") end
+    end
+    toast.show(news[1] or string.format(T("instDone"), r.inst, money(v)), string.format(T("runSub"), dur(r.t), money(perHr), T("perHr")))
+    if DG.recRefresh then DG.recRefresh() end
+    refresh()
+  end
+
+  -- ind og ud af instances
+  DG.check = function()
+    if not DB or not ADB then return end
+    local name, id = instNow()
+    local r = DB.run
+    if name then
+      if id == MARA then DB.maraName = name end
+      if r and r.inst then
+        local gone = r.last and time() - r.last > RESUME  -- logget ud laenge inde i instancen
+        if r.inst == name and not gone and not r.left then return end  -- stadig inde
+        if r.inst == name and not gone and not r.reset and time() - r.left < RESUME then
+          r.left, r.paused = nil, false; refresh(); return  -- tilbage i samme instance
+        end
+        DG.finish(r)
+      elseif r then
+        return  -- en farm run, du selv har startet, fortsaetter og taeller dungeonen med
+      end
+      if not DB.autoInst then return end
+      startRun()
+      r = DB.run
+      r.inst, r.map, r.zone, r.bosses, r.last = name, id, name, {}, time()
+      ADB.enters = ADB.enters or {}
+      table.insert(ADB.enters, time())
+      if DB.chatSum then
+        -- lidt senere, saa InstanceETA (hvis den er med) har talt den nye instance med
+        local function tell() local h, hl = lock(); say(string.format(T("runStarted"), name, h .. "/" .. hl)) end
+        if C_Timer and C_Timer.After then C_Timer.After(3, tell) else tell() end
+      end
+      refresh()
+    elseif r and r.inst and not r.left then
+      r.left, r.paused = time(), true
+      refresh()
+    end
+  end
+
+  -- "Maraudon has been reset." (spillets egen tekst, saa det virker paa alle sprog)
+  local resetPat
+  local function onSystem(msg)
+    local r = DB and DB.run
+    if not (r and r.inst and r.left) or type(msg) ~= "string" or hidden(msg) then return end
+    if resetPat == nil then
+      resetPat = false
+      local g = _G.INSTANCE_RESET_SUCCESS
+      if type(g) == "string" and g:find("%%s") then
+        local p = g:gsub("%%s", "\1"):gsub("([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"):gsub("\1", "(.+)")
+        resetPat = "^" .. p .. "$"
+      end
+    end
+    if not resetPat then return end
+    local inst = msg:match(resetPat)
+    if inst and inst == r.inst then DG.finish(r) end
+  end
+
+  local slotAcc, wasFull = 0, nil
+  DG.tick = function()
+    local r = DB.run
+    if r and r.inst then
+      if r.left then
+        if time() - r.left >= RESUME then DG.finish(r); r = nil end
+      else
+        r.last = time()
+        scanUnits()
+      end
+    end
+    -- en besked for hver X guld i runnen
+    r = DB.run
+    if r and not r.paused and (DB.milestone or 0) > 0 then
+      local step = DB.milestone * 10000
+      local m = math.floor(runValue(r) / step)
+      if m > (r.ms or 0) then
+        r.ms = m
+        toast.show(string.format(T("msHead"), gold(m * step)), string.format(T("msSub"), stopwatch(r.t)))
+      end
+    end
+    -- lyd naar en instance bliver fri igen
+    slotAcc = slotAcc + 1
+    if slotAcc >= 5 then
+      slotAcc = 0
+      local h, hl = lock()
+      local full = h >= hl
+      if wasFull and not full and DB.slotAlert then
+        toast.show(T("slotFree"), string.format(T("slotFreeSub"), h, hl))
+        if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.READY_CHECK) or 8960) end
+      end
+      wasFull = full
+    end
+  end
+
+  -- rekorder som tekst (indstillinger og /geta records)
+  DG.recText = function(inst)
+    local x = DB.records and inst and DB.records[inst]
+    if type(x) ~= "table" or (x.n or 0) == 0 then return T("noRecords") end
+    local L = {}
+    local function ln(a, b) L[#L + 1] = "|cff8c94a3" .. a .. "|r  " .. b end
+    L[1] = "|cffffd24a" .. inst .. "|r  |cff8c94a3" .. string.format(T("recRuns"), x.n) .. "|r"
+    if x.best then ln(T("recMost"), money(x.best)) end
+    if x.rate then ln(T("recRateW"), money(x.rate) .. T("perHr")) end
+    if x.fast then ln(T("recFastW"), stopwatch(x.fast)) end
+    if #x.top > 1 then
+      L[#L + 1] = "|cffffd24a" .. T("recTop") .. "|r"
+      for i = 1, math.min(5, #x.top) do
+        local e = x.top[i]
+        L[#L + 1] = string.format("%d.  %s  |cff8c94a3%s|r", i, money(e.v), stopwatch(e.t))
+      end
+    end
+    return table.concat(L, "\n")
+  end
+  DG.records = function()
+    local inst = DB.lastInst
+    say(DG.recText(inst))
+    local x = inst and DB.records and DB.records[inst]
+    if type(x) == "table" and type(x.boss) == "table" then
+      local b = {}
+      for n, t in pairs(x.boss) do b[#b + 1] = {n = n, t = t} end
+      table.sort(b, function(p, q) return p.t < q.t end)
+      if #b > 0 then say("|cffffd24a" .. T("recBoss") .. "|r") end
+      for _, e in ipairs(b) do say(e.n .. "  " .. stopwatch(e.t)) end
+    end
+  end
+
+  -- del din run, session eller alt i chatten (party, guild, say)
+  DG.share = function(where, what)
+    local ch = where
+    if not ch then
+      if IsInRaid and IsInRaid() then ch = "RAID"
+      elseif IsInGroup and IsInGroup() then ch = "PARTY"
+      else ch = "SAY" end
+    end
+    local msg
+    local r = DB.run
+    if what == "all" then
+      local p = DB.life.p
+      msg = string.format(T("shareAll"), plain(DB.life.c), dur(p), plain(p > 0 and DB.life.c / p * 3600 or 0))
+    elseif r and (r.t or 0) > 0 then
+      msg = string.format(T("shareRun"), r.inst or r.zone, plain(runValue(r)), dur(r.t), plain(runValue(r) / r.t * 3600))
+    else
+      local t, net = sessTime(), sessNet()
+      msg = string.format(T("shareSess"), plain(net), dur(t), plain(t > 0 and net / t * 3600 or 0))
+    end
+    if (ch == "PARTY" and not (IsInGroup and IsInGroup())) or (ch == "GUILD" and not (IsInGuild and IsInGuild())) then ch = "SAY" end
+    SendChatMessage(msg, ch)
+  end
+
+  -- ---------- knap til Scepter of Celebras: vises ved Maraudon, naar du har den i taskerne ----------
+  local sb = CreateFrame("Button", "GoldETAScepterButton", UIParent, "SecureActionButtonTemplate")
+  sb:SetSize(40, 40); sb:SetFrameStrata("MEDIUM"); sb:Hide()
+  sb:SetAttribute("type", "item"); sb:SetAttribute("item", "item:" .. SCEPTER)
+  sb:RegisterForClicks("AnyUp", "AnyDown")
+  sb:SetMovable(true); sb:SetClampedToScreen(true); sb:RegisterForDrag("LeftButton")
+  round(sb, "BACKGROUND", 0.05, 0.06, 0.08, 0.92, 8)
+  local icon = sb:CreateTexture(nil, "ARTWORK"); icon:SetPoint("TOPLEFT", 4, -4); icon:SetPoint("BOTTOMRIGHT", -4, 4)
+  icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  local cd = CreateFrame("Cooldown", nil, sb, "CooldownFrameTemplate"); cd:SetAllPoints(icon)
+  local hl = sb:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(icon); hl:SetColorTexture(1, 1, 1, 0.15)
+  sb:SetScript("OnDragStart", function(self) if IsShiftKeyDown() and not InCombatLockdown() then self:StartMoving() end end)
+  sb:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local p, _, rp, x, y = self:GetPoint()
+    DB.scepterPos = {p, rp, x, y}
+  end)
+  sb:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if GameTooltip.SetItemByID then GameTooltip:SetItemByID(SCEPTER) else GameTooltip:AddLine(T("scepterName"), 1, 1, 1) end
+    GameTooltip:AddLine(T("scepterTip"), 0.55, 0.58, 0.64)
+    GameTooltip:Show()
+  end)
+  sb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+  local function count(id)
+    local f = (C_Item and C_Item.GetItemCount) or GetItemCount
+    local ok, n = pcall(f, id)
+    return ok and type(n) == "number" and n or 0
+  end
+  local function nearMara()
+    local name, id = instNow()
+    if name then return id == MARA end
+    local sub = (GetSubZoneText and GetSubZoneText()) or ""
+    if hidden(sub) then return false end
+    return sub ~= "" and (sub == DB.maraName or sub == "Maraudon")
+  end
+  local placed = false
+  local function updScepter()
+    if not DB or InCombatLockdown() then return end
+    if not placed then
+      placed = true
+      sb:ClearAllPoints()
+      local p = DB.scepterPos
+      if type(p) == "table" and p[1] then sb:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else sb:SetPoint("CENTER", UIParent, "CENTER", 0, -140) end
+    end
+    local want = DB.scepterBtn and count(SCEPTER) > 0 and nearMara()
+    if want then
+      local tex = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(SCEPTER)) or (GetItemIcon and GetItemIcon(SCEPTER))
+      icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+      local gcd = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+      local ok, start, d = pcall(gcd, SCEPTER)
+      if ok and start and d and d > 0 then cd:SetCooldown(start, d) else cd:Clear() end
+    end
+    sb:SetShown(want and true or false)
+  end
+  DG.scepter = updScepter
+
+  local D = CreateFrame("Frame")
+  for _, ev in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "CHAT_MSG_SYSTEM",
+    "ENCOUNTER_END", "LOOT_OPENED", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN"}) do
+    pcall(D.RegisterEvent, D, ev)
+  end
+  D:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
+    if not DB or not ADB then return end
+    if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+      if C_Timer and C_Timer.After then C_Timer.After(1, function() DG.check(); updScepter() end) else DG.check(); updScepter() end
+    elseif event == "CHAT_MSG_SYSTEM" then onSystem(a1)
+    elseif event == "ENCOUNTER_END" then if a5 == 1 and not hidden(a2) then bossKill(a2, nil) end
+    elseif event == "LOOT_OPENED" then scanLoot()
+    else updScepter() end
+  end)
+end
 
 -- ---------- historik og graf: indtaegt og udgifter pr. dag, fordelt paa kilder ----------
 local G = {}
@@ -1709,7 +2137,7 @@ local function input(y, lkey, get, set, numeric)
   controls[#controls + 1] = e
 end
 
-local TABS = {"tabWindow", "tabGoal", "tabTime"}
+local TABS = {"tabWindow", "tabGoal", "tabTime", "tabDungeon"}
 local pages, tabBtns = {}, {}
 local function paintTabs()
   for k, b in ipairs(tabBtns) do
@@ -1723,7 +2151,7 @@ local function showTab(i)
   for k, p in ipairs(pages) do p:SetShown(k == i) end
   paintTabs()
 end
-local TBW = (SW - 36 - 16) / 3
+local TBW = (SW - 36 - 8 * (#TABS - 1)) / #TABS
 for i, key in ipairs(TABS) do
   local b = pill(S, nil, TBW); b:SetPoint("TOPLEFT", 18 + (i - 1) * (TBW + 8), -48); label(b.text, key)
   b:SetScript("OnClick", function() showTab(i) end)
@@ -1815,6 +2243,31 @@ colX = COL
 local rInfo = fs(host, F_SEMI, 11); rInfo:SetPoint("TOPLEFT", colX + 18, -116); rInfo:SetTextColor(0.55, 0.58, 0.64)
 rInfo:SetWidth(SW - COL - 36); rInfo:SetMaxLines(3); rInfo:SetJustifyH("LEFT"); rInfo:SetJustifyV("TOP"); if rInfo.SetWordWrap then rInfo:SetWordWrap(true) end; if rInfo.SetMaxLines then rInfo:SetMaxLines(0) end  -- bryd linjen, saa den ikke loeber ud over kanten
 label(rInfo, "rhythmInfo")
+
+-- fane 4: dungeons (farm runs i instances, rekorder, del i chatten)
+host = pages[4]
+colX = 0
+section(-92, "dungeonSec")
+toggle(-114, "autoInst", function() return DB.autoInst end, function(v) DB.autoInst = v end)
+toggle(-142, "chatSum", function() return DB.chatSum end, function(v) DB.chatSum = v end)
+toggle(-170, "slotAlert", function() return DB.slotAlert end, function(v) DB.slotAlert = v end)
+toggle(-198, "scepterBtn", function() return DB.scepterBtn end, function(v) DB.scepterBtn = v; if DG.scepter then DG.scepter() end end)
+slider(-228, "milestone", 0, 500, 10, function() return DB.milestone or 0 end, function(v) DB.milestone = v end,
+  function(v) return v > 0 and (v .. GI) or T("offW") end)
+section(-280, "shareSec")
+local shareP = pill(host, nil, 106); shareP:SetPoint("TOPLEFT", colX + 18, -298); label(shareP.text, "shareParty")
+shareP:SetScript("OnClick", function() DG.share("PARTY") end)
+local shareG = pill(host, nil, 106); shareG:SetPoint("LEFT", shareP, "RIGHT", 12, 0); label(shareG.text, "shareGuild")
+shareG:SetScript("OnClick", function() DG.share("GUILD") end)
+colX = COL
+section(-92, "recordsSec")
+local recText = fs(host, F_SEMI, 11); recText:SetPoint("TOPLEFT", colX + 18, -116); recText:SetWidth(SW - COL - 36)
+recText:SetJustifyH("LEFT"); recText:SetJustifyV("TOP"); recText:SetTextColor(0.85, 0.87, 0.92)
+if recText.SetWordWrap then recText:SetWordWrap(true) end
+if recText.SetMaxLines then recText:SetMaxLines(0) end
+if recText.SetSpacing then recText:SetSpacing(3) end
+DG.recRefresh = function() if DG.recText then recText:SetText(DG.recText(DB.lastInst)) end end
+host:HookScript("OnShow", DG.recRefresh)
 host = S
 
 -- info: LevelETA og Auctionator
@@ -1824,6 +2277,7 @@ local leDot = S:CreateTexture(nil, "ARTWORK"); leDot:SetSize(7, 7); leDot:SetPoi
 local leText = fs(S, F_SEMI, 11); leText:SetPoint("TOPLEFT", 32, -368)
 local aucDot = S:CreateTexture(nil, "ARTWORK"); aucDot:SetSize(7, 7); aucDot:SetPoint("TOPLEFT", 19, -388); aucDot:SetTexture(TEX .. "Dot")
 local aucText = fs(S, F_SEMI, 11); aucText:SetPoint("TOPLEFT", 32, -386)
+aucText:SetWidth(SW - 50); aucText:SetJustifyH("LEFT"); if aucText.SetWordWrap then aucText:SetWordWrap(true) end; if aucText.SetMaxLines then aucText:SetMaxLines(0) end
 
 local langBtn = pill(S, nil, 140); langBtn:SetPoint("BOTTOMLEFT", 18, 16); label(langBtn.text, "language")
 langBtn:SetScript("OnClick", function()
@@ -2401,6 +2855,8 @@ local function tick(el)
   end
   local r = DB.run
   if r and not r.paused then r.t = r.t + el end
+  if DG.tick then DG.tick() end
+  r = DB.run
   histAcc = histAcc + el
   if histAcc >= 120 then  -- hvert andet minut: gem tempoet til mini grafen og til karakter-listen
     histAcc = 0
@@ -2447,6 +2903,10 @@ SlashCmdList.GOLDETA = function(msg)
   elseif msg == "more" or msg == "mere" then DB.view = (DB.view == "more") and "simple" or "more"; refresh()
   elseif msg == "log" then printFarmLog()
   elseif msg == "loot" then LT.toggle()
+  elseif msg == "records" or msg == "rekorder" then DG.records()
+  elseif msg:match("^share") or msg:match("^del") then
+    local where = msg:match("party") and "PARTY" or msg:match("guild") and "GUILD" or msg:match("say") and "SAY" or msg:match("raid") and "RAID" or nil
+    DG.share(where, msg:match("all") and "all" or nil)
   elseif msg == "summary" or msg == "opsummering" then
     local t, net = sessTime(), sessNet()
     toast.show(string.format(T("sessDone"), (net >= 0 and "+" or "") .. money(net)),
