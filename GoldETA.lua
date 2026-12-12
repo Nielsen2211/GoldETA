@@ -75,7 +75,7 @@ local LOC = {
     startFarm = "Start farm", stopSave = "Stop and save", logBtn = "Farm log", aboveAvg = "%d%% above your average", belowAvg = "%d%% below your average",
     goalCap = "%s  %s / %s", lootLine = "Looted %s  ·  %d kills", collapse = "Collapse",
     charsPill = "Chars", charsTitle = "Characters", charsTotal = "Total", charsNone = "Log in with your other characters to see them here",
-    charsEnough = "%d of %d characters have %s", last4 = "Last 4 hours", avgW = "avg %s", compactW = "One line window", simpleW = "Only gold per hour", gphShort = "Gold/hr", sparkW = "Gold per hour graph",
+    charsEnough = "%d of %d characters have %s", last4 = "Last 4 hours", avgW = "avg %s", compactW = "One line window", growUpW = "Window grows upward (bottom stays put)", simpleW = "Only gold per hour", gphShort = "Gold/hr", sparkW = "Gold per hour graph",
     amFound = "AuctionMaster: found, AH prices are used", tipCompact = "Right click the window: full, compact, only gold per hour",
     expand = "Click: show or hide details",
     autoGoal = "Next goal automatically", mountDone = "You have your mount!", nextEpic = "New goal: Epic mount",
@@ -129,7 +129,7 @@ local LOC = {
     startFarm = "Start farm", stopSave = "Stop og gem", logBtn = "Farm-log", aboveAvg = "%d%% over dit gennemsnit", belowAvg = "%d%% under dit gennemsnit",
     goalCap = "%s  %s / %s", lootLine = "Looted %s  ·  %d kills", collapse = "Skjul",
     charsPill = "Kar.", charsTitle = "Karakterer", charsTotal = "I alt", charsNone = "Log ind med dine andre karakterer for at se dem her",
-    charsEnough = "%d af %d karakterer har %s", last4 = "Sidste 4 timer", avgW = "gns. %s", compactW = "Vindue med en linje", simpleW = "Kun guld pr. time", gphShort = "Guld/t", sparkW = "Graf over guld pr. time",
+    charsEnough = "%d af %d karakterer har %s", last4 = "Sidste 4 timer", avgW = "gns. %s", compactW = "Vindue med en linje", growUpW = "Vinduet vokser opad (bunden bliver)", simpleW = "Kun guld pr. time", gphShort = "Guld/t", sparkW = "Graf over guld pr. time",
     amFound = "AuctionMaster: fundet, AH-priser bruges", tipCompact = "Højreklik på vinduet: fuld, kompakt, kun guld pr. time",
     expand = "Klik: vis eller skjul detaljer",
     autoGoal = "Næste mål automatisk", mountDone = "Du har dit mount!", nextEpic = "Nyt mål: Epic mount",
@@ -613,11 +613,17 @@ local function dock()
 end
 local function pinTop()
   if DB.dock and _G.LevelETAFrame then return end  -- haenger fast paa LevelETA
-  local l, t = f:GetLeft(), f:GetTop()
-  if not (l and t) then return end
+  local l, t, b = f:GetLeft(), f:GetTop(), f:GetBottom()
+  if not (l and t and b) then return end
   f:ClearAllPoints()
-  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
-  DB.point = {"TOPLEFT", "BOTTOMLEFT", l, t}
+  if DB.growUp then
+    -- vokser opad: bunden bliver staaende, saa det store vindue folder sig ud over det lille
+    f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l, b)
+    DB.point = {"BOTTOMLEFT", "BOTTOMLEFT", l, b}
+  else
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
+    DB.point = {"TOPLEFT", "BOTTOMLEFT", l, t}
+  end
 end
 f:SetScript("OnDragStop", function(self)
   self:StopMovingOrSizing()
@@ -2171,6 +2177,7 @@ toggle(-142, "lock", function() return DB.locked end, function(v) DB.locked = v 
 toggle(-170, "showMinimap", function() return DB.showMinimap end, function(v) DB.showMinimap = v end)
 toggle(-254, "compactW", function() return DB.view == "line" end, function(v) DB.view = v and "line" or "simple" end)
 toggle(-280, "simpleW", function() return DB.view == "micro" end, function(v) DB.view = v and "micro" or "simple" end)
+toggle(-306, "growUpW", function() return DB.growUp end, function(v) DB.growUp = v; pinTop() end)
 slider(-202, "size", 0.6, 2.0, 0.05, function() return f._scale or DB.scale end, function(v) DB.scale = v; DB.scaleFollow = false end, pctFmt)
 colX = COL
 section(-92, "detailSec")
