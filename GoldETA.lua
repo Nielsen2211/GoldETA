@@ -1331,11 +1331,11 @@ do
     return s .. "s " .. k .. "c"
   end
 
-  -- er vi i en dungeon? navn og instance id
+  -- er vi i en dungeon? navn og instance id. Kun 5-mands dungeons: en raid er ikke en farm run
   local function instNow()
     if type(IsInInstance) ~= "function" then return nil end
     local ok, inInst, itype = pcall(IsInInstance)
-    if not ok or hidden(inInst) or hidden(itype) or not inInst or (itype ~= "party" and itype ~= "raid") then return nil end
+    if not ok or hidden(inInst) or hidden(itype) or not inInst or itype ~= "party" then return nil end
     local name, _, _, _, _, _, _, id = GetInstanceInfo()
     if hidden(name) then name = nil end
     if hidden(id) then id = nil end
@@ -1483,7 +1483,8 @@ do
   end
 
   -- ind og ud af instances
-  DG.check = function()
+  -- noStart: efter en /reload eller et login starter der ingen ny run, kun naar du faktisk gaar ind i en dungeon
+  DG.check = function(noStart)
     if not DB or not ADB then return end
     local name, id = instNow()
     local r = DB.run
@@ -1499,7 +1500,7 @@ do
       elseif r then
         return  -- en farm run, du selv har startet, fortsaetter og taeller dungeonen med
       end
-      if not DB.autoInst then return end
+      if not DB.autoInst or noStart then return end
       startRun()
       r = DB.run
       r.inst, r.map, r.zone, r.bosses, r.last = name, id, name, {}, time()
@@ -1691,7 +1692,8 @@ do
   D:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     if not DB or not ADB then return end
     if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
-      if C_Timer and C_Timer.After then C_Timer.After(1, function() DG.check(); updScepter() end) else DG.check(); updScepter() end
+      local noStart = event == "PLAYER_ENTERING_WORLD" and (a1 or a2) and true or false  -- login eller /reload
+      if C_Timer and C_Timer.After then C_Timer.After(1, function() DG.check(noStart); updScepter() end) else DG.check(noStart); updScepter() end
     elseif event == "CHAT_MSG_SYSTEM" then onSystem(a1)
     elseif event == "ENCOUNTER_END" then if a5 == 1 and not hidden(a2) then bossKill(a2, nil) end
     elseif event == "LOOT_OPENED" then scanLoot()

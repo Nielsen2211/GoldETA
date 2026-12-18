@@ -71,7 +71,7 @@ A run counts what you loot, not your bag of money. So an item only counts once, 
 
 ## Dungeon runs (great for Maraudon farming)
 
-Walk into a dungeon and GoldETA starts a farm run by itself. Walk out and it pauses. Reset the instance (or stay out for 10 minutes) and the run is saved under the dungeon's name, with a short summary in chat. Walk back in without a reset and the same run goes on.
+Walk into a dungeon and GoldETA starts a farm run by itself. Walk out and it pauses. Reset the instance (or stay out for 10 minutes) and the run is saved under the dungeon's name, with a short summary in chat. Walk back in without a reset and the same run goes on. Raids don't start a run, and neither does a /reload or logging in inside a dungeon. Turn it off in Settings, Dungeons (**Farm run in every dungeon**).
 
 * **Instances this hour:** the run shows how many of your 5 instances per hour you have used, and when the next one is free. A sound plays when one frees up. With InstanceETA installed, its count is used.
 * **Bosses:** every boss kill is timed from the start of the run and compared with your fastest kill.
