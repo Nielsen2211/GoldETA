@@ -35,6 +35,19 @@ local SHORT = 900       -- "sidste 15 min"
 local MIN_SPAN = 600    -- mindst 10 min data foer tempoet bruges
 local MIN_ZONE = 600    -- en zone skal have mindst 10 min farmtid for at komme paa listen
 local DB, ADB
+-- en karakter paa kontoen: dens GUID. Navn og realm duer ikke: flere karakterer kan hedde det samme
+-- (Xtream Aim, Xtream Shift ...), og realm-navnet kommer ikke altid med fra spillet
+local function charKey()
+  local g = UnitGUID and UnitGUID("player")
+  if type(g) == "string" and g ~= "" and not (issecretvalue and issecretvalue(g)) then return g end
+  return (GetRealmName and GetRealmName() or "") .. "-" .. (UnitName("player") or "")
+end
+-- navnet, med efternavn/realm naar spillet giver det, saa to "Xtream" kan skelnes
+local function charFullName()
+  local n = GetUnitName and GetUnitName("player", true)
+  if type(n) ~= "string" or n == "" or (issecretvalue and issecretvalue(n)) then n = UnitName("player") end
+  return n
+end
 
 -- ---------- sprog ----------
 local LOC = {
@@ -653,6 +666,17 @@ graphBtn:SetPoint("RIGHT", farmBtn, "LEFT", -5, 0); label(graphBtn.text, "graph"
 local CH = {}  -- karakter-vinduet (laves laengere nede)
 local LT = {}  -- loot-vinduet (laves laengere nede)
 local DG = {}  -- dungeon runs, instances i timen og rekorder (laves laengere nede)
+-- en karakters navn i listen: med efternavn/realm, og med level og klasse hvis to stadig hedder det samme
+DG.charLabel = function(x, list)
+  local label = x.full or x.name or "?"
+  local same = 0
+  for _, y in ipairs(list or {}) do if (y.full or y.name) == label then same = same + 1 end end
+  if same > 1 then
+    local cls = x.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[x.class]
+    label = label .. " |cff8c94a3(" .. (x.lvl and (x.lvl .. " ") or "") .. (cls or x.class or "") .. ")|r"
+  end
+  return label
+end
 local charsBtn = pill(f, nil, 42, 20)
 charsBtn:SetPoint("RIGHT", graphBtn, "LEFT", -5, 0); label(charsBtn.text, "charsPill")
 charsBtn.tip = function() return T("charsTitle") end
@@ -2361,14 +2385,15 @@ do
     local list, sum = {}, 0
     for _, x in pairs(ADB.chars) do list[#list + 1] = x; sum = sum + (x.m or 0) end
     table.sort(list, function(a, b) return (a.m or 0) > (b.m or 0) end)
-    local me = UnitName("player")
+    local meKey = ADB.chars[charKey()]
     local n = math.min(ROWS, #list)
     local enough = 0
     for i = 1, ROWS do
       local r, x = rows[i], list[i]
       if x then
         local cc = RAID_CLASS_COLORS and x.class and RAID_CLASS_COLORS[x.class]
-        r.name:SetText((x.name or "?") .. (x.name == me and "  |cff5c6270*|r" or ""))
+        r.name:SetText(DG and DG.charLabel and DG.charLabel(x, list) or (x.name or "?"))
+        if x == meKey then r.name:SetText(r.name:GetText() .. "  |cff5c6270*|r") end
         if cc then r.name:SetTextColor(cc.r, cc.g, cc.b) else r.name:SetTextColor(0.85, 0.87, 0.92) end
         r.m:SetText(money(x.m or 0)); r.m:SetTextColor(1, 1, 1)
         local gh = x.r and x.r > 0 and money(x.r * 3600) .. T("perHr") or "|cff5c6270-|r"
@@ -2567,7 +2592,7 @@ mmb:SetScript("OnEnter", function(self)
     for i = 1, math.min(10, #list) do
       local c = list[i]
       local cc = RAID_CLASS_COLORS and c.class and RAID_CLASS_COLORS[c.class]
-      GameTooltip:AddDoubleLine(c.name, money(c.m), cc and cc.r or 0.85, cc and cc.g or 0.85, cc and cc.b or 0.85, 1, 1, 1)
+      GameTooltip:AddDoubleLine(DG and DG.charLabel and DG.charLabel(c, list) or c.name, money(c.m), cc and cc.r or 0.85, cc and cc.g or 0.85, cc and cc.b or 0.85, 1, 1, 1)
     end
     GameTooltip:AddDoubleLine(T("allChars"), money(sum), 1, 0.82, 0.4, 1, 1, 1)
   end
@@ -2637,8 +2662,7 @@ local function onMoney()
     local z = zone(); z.v = z.v + delta; z.a = z.a + delta
     if DB.run and not DB.run.paused then DB.run.coin = DB.run.coin + delta end
   end
-  local key = (GetRealmName and GetRealmName() or "") .. "-" .. (UnitName("player") or "")
-  local c = ADB.chars[key]
+  local c = ADB.chars[charKey()]
   if c then c.m = m end
 end
 
@@ -2775,9 +2799,16 @@ E:SetScript("OnEvent", function(_, event, a1, a2)
   if event == "PLAYER_ENTERING_WORLD" then
     lastMoney = GetMoney()
     G.track()
-    local key = (GetRealmName and GetRealmName() or "") .. "-" .. (UnitName("player") or "")
+    local key = charKey()
     local _, class = UnitClass("player")
-    ADB.chars[key] = {name = UnitName("player"), class = class, m = lastMoney}
+    -- de gamle navne-noegler (foer 3.6.3) blandede karakterer med samme navn sammen: vaek med dem, hver
+    -- karakter kommer igen, naar den logger ind
+    if key:find("^Player%-") then
+      for k in pairs(ADB.chars) do if not k:find("^Player%-") then ADB.chars[k] = nil end end
+    end
+    local old = ADB.chars[key]
+    ADB.chars[key] = {name = UnitName("player"), full = charFullName(), class = class, m = lastMoney,
+      lvl = UnitLevel("player"), r = old and old.r}
     if a1 or not DB.sess then  -- nyt login: ny session, og en kort opsummering af den forrige
       local old = DB.sess
       if old and (DB.play - (old.p0 or DB.play)) >= 600 then
@@ -2874,8 +2905,7 @@ local function tick(el)
       DB.hist = DB.hist or {}
       DB.hist[#DB.hist + 1] = {time(), r}
       while #DB.hist > 130 do table.remove(DB.hist, 1) end
-      local key = (GetRealmName and GetRealmName() or "") .. "-" .. (UnitName("player") or "")
-      local ch = ADB and ADB.chars[key]
+      local ch = ADB and ADB.chars[charKey()]
       if ch then ch.r = r end
     end
   end
